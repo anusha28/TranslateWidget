@@ -1,57 +1,32 @@
-# Assignment 1 — Live Translate
+# Live Translate
 
 > Ship a browser widget that translates any English web page into **Mexican
 > Spanish** in real time and on demand — then build the backend that powers it.
 
-You are given a **working frontend** (a widget, a console loader, and a Chrome
-extension). Your job is to build the **backend** it talks to. When your backend
-works, the widget lights up on any page on the internet. That's the whole game.
-
-This is the first assignment of the **Forward Deployed Engineer (FDE)** track.
-It's deliberately shaped like real FDE work: you don't get a clean sandbox, you
-get *someone else's page* and a widget you have to make useful by standing up a
-real service behind it — with an LLM, a cache, logs, and a deploy.
-
----
-
-## Why this assignment
-
-A Forward Deployed Engineer takes a capability and makes it work **in the
-customer's environment**, end to end. This assignment compresses that into one
-afternoon:
-
-- **Ship into an environment you don't control** — the browser, on pages you didn't write.
-- **Own a service** — an LLM-backed API with caching, logging, and a health check.
-- **Respect a contract** — a fixed API the frontend already speaks. You conform to it; you don't get to change it.
-- **Separate concerns** — an app/gateway layer vs. an AI layer, talking over HTTP.
-- **Make it observable** — prove your cache works with latency and hit-rate, not vibes.
-- **Deploy it** — at minimum, run the whole thing locally with one command per service.
-
----
 
 ## Architecture
 
-Three moving parts. The **frontend is done**. You build the **two backend services**.
+Three moving parts. 
 
 ```
    ┌─────────────────────────┐
    │  Browser (any web page) │
    │  ┌───────────────────┐  │
-   │  │  🌐 Widget         │  │   ← PROVIDED, working
+   │  │  🌐 Widget         │  │ 
    │  │  (or extension)   │  │
    │  └─────────┬─────────┘  │
    └────────────┼────────────┘
                 │  POST /translate           (JSON over HTTP, CORS)
                 ▼
    ┌─────────────────────────┐
-   │  Node Gateway  :8787     │   ← YOU (software backend) — ~2 TODOs
+   │  Node Gateway  :8787     │   
    │  CORS · validate · log  │
    │  serve widget · proxy   │
    └────────────┬────────────┘
                 │  POST /translate
                 ▼
    ┌─────────────────────────┐
-   │  Python AI Service :8000 │   ← YOU (AI backend) — the real work
+   │  Python AI Service :8000 │  
    │  LLM · cache · AI logs  │
    └────────────┬────────────┘
                 │
@@ -65,22 +40,6 @@ assets, rate limiting, request logs) are genuinely different from the AI
 concerns (prompts, model choice, caching, API keys). Splitting them is the FDE
 habit: each deploys and fails independently, and your API keys never live on
 the edge the browser can reach.
-
----
-
-## What's provided vs. what you build
-
-| Component | Status | Path |
-|-----------|--------|------|
-| Translation widget | ✅ Provided, working | `widget/translation-widget.js` |
-| Console loader | ✅ Provided | `loader/console-snippet.js` |
-| Chrome extension (MV3) | ✅ Provided | `extension/` |
-| Demo page to test on | ✅ Provided | `demo-pages/index.html` |
-| **Node gateway** | 🔨 **You** — 2 TODOs | `backend/gateway-node/` |
-| **Python AI service** | 🔨 **You** — the core | `backend/ai-service-python/` |
-
-You should not need to edit the widget. Read it to understand the contract, then
-build a backend that satisfies it.
 
 ---
 
@@ -123,17 +82,6 @@ same shapes to the **Python AI service**.
 
 ---
 
-## Build it — recommended order
-
-Build the AI service first (you can test it with `curl`, no browser needed),
-then the gateway, then load the widget.
-
-### Part 1 — Python AI service (the real work)
-`backend/ai-service-python/` · full guide in its own README.
-
-1. `lib/llm.py` — write the Mexican-Spanish prompt and the LLM call.
-2. `lib/cache.py` — implement the SQLite tier (`init` / `get` / `set`); the memory tier and stats are given.
-3. `app.py` — wire the **cache→LLM→cache** flow in `translate_one()`.
 
 ```bash
 cd backend/ai-service-python
@@ -267,7 +215,7 @@ Your backend must:
 
 ## Definition of Done — non-negotiables
 
-> **This section is written for your coding agent.** The same list lives in
+> **This section is written for coding agent.** The same list lives in
 > [`AGENTS.md`](AGENTS.md), which Claude Code and most agent harnesses read
 > automatically. Treat every box as a hard requirement and **self-verify each
 > one** with the commands at the bottom before claiming the work is done. Do not
@@ -331,80 +279,6 @@ grep "<request-id>" gateway.log ai-service.log     # must appear in both service
 curl -sf https://<your-gateway-app>.fly.dev/health
 ```
 
----
-
-## Grading (100 pts)
-
-| Area | Pts | What we look for |
-|------|-----|------------------|
-| Widget lights up | 15 | Fresh clone → follow README → Translate page works end to end on the demo page and a real site |
-| LLM & prompt quality | 20 | Natural Mexican Spanish; numbers/prices/model codes preserved; translation only (no preamble) |
-| Caching correctness | 20 | Real two-tier cache; provable hits; big latency gap; survives a restart (SQLite) |
-| Performance & SLA | 15 | `benchmark/bench.py` exits 0; hit/miss latency, hit rate, throughput all meet `sla.json` |
-| Logging & observability | 10 | Structured, useful logs; a request ID correlates one request across both services; accurate `/stats`; `/health` reports the AI service |
-| Service separation & contract | 10 | Clean gateway↔AI split; correct status codes; graceful errors |
-| Deploy & docs | 10 | Both services deployed on Fly.io and reachable via the public gateway; one-command local run; clear `.env.example`; your own short run notes |
-
-### Sample scorecard
-
-This is what a strong submission looks like — the scored rubric your `PRODUCT_EVAL.md`
-captures. **Illustrative only**; your numbers must come from your own run (fabricating
-them is an automatic fail).
-
-> **Assignment 1 — Live Translate · Jordan Lee · 93 / 100**
-
-| Criterion | Pts | Awarded | Status | Evidence |
-|-----------|-----|---------|--------|----------|
-| Widget lights up | 15 | 15 | ✅ Pass | `/translate` + `/translate/batch` return valid shapes; page flips to es-MX live on homedepot.com |
-| Caching correctness | 20 | 20 | ✅ Pass | 2nd identical call `cached: true`, **3 ms vs 812 ms**; `translations.db` has 214 rows; survives restart |
-| Performance & SLA | 15 | 15 | ✅ Pass | `bench.py` exits 0 — hit p95 4 ms, miss p95 2.9 s, hit rate 71%, 34 req/s |
-| Logging & observability | 10 | 10 | ✅ Pass | Structured lines in both services; one trace id correlates a request end-to-end; `/stats` hit rate accurate |
-| Service separation & contract | 10 | 10 | ✅ Pass | Clean gateway↔AI split; `400` on empty text; gateway `/health` nests AI-service health |
-| LLM & prompt quality | 20 | 17 | ⚠️ Partial | Natural es-MX, translation-only; `$1,299.00` and `SKU-4471` preserved; one idiom rendered a little stiff |
-| Deploy & docs | 10 | 6 | ⚠️ Partial | Deployed on Fly.io, public gateway healthy; run notes present; AI service left publicly reachable (no `flycast`) |
-| **Total** | **100** | **93** | | Auto: 70/70 · Manual: 23/30 |
-
-**Red-line checks (auto-flagged):** ✅ no secrets committed · ✅ no edits to provided `widget/` · `extension/` · `benchmark/`
-
-**Captured evidence (excerpt)**
-- Samples: *"Good morning, welcome!"* → *"¡Buenos días, bienvenido!"* · *"Add to cart"* → *"Agregar al carrito"*
-- Latency: miss p95 **2.9 s** · hit p95 **4 ms** (~700× faster on a cache hit)
-- Cost: ~$0.0004 / miss · at 71% hit rate, projected monthly bill is ~⅓ of no-cache
-- Deploy: `https://jordan-livetranslate-gw.fly.dev/health` → `{"status":"ok"}`
-
-Read your `eval/REPORT.md` the same way: fix any **Fail/Partial** rows before you record the demo.
-
----
-
-## Stretch goals (bonus)
-
-- **Dockerize** both services + a `docker-compose.yml` so `docker compose up` runs everything.
-- **Harden the deploy** — multi-region on Fly.io, autoscale (`fly autoscale`), a health-check-driven restart policy, and a GitHub Action that runs `bench.py` and `fly deploy` on green.
-- **Rate limiting** on the gateway (per-IP) with a `429` + friendly widget message.
-- **Streaming** long translations token-by-token into the widget.
-- **Cache TTL / invalidation** and a `POST /clear-cache` endpoint.
-- **Language picker** in the widget/popup (es-MX, es-ES, pt-BR…) threaded through the contract.
-
----
-
-## Submit
-
-Every FDE project is submitted as a **Product Evaluation + a video demo**.
-
-1. **Generate the evaluation with the skill.** In Claude Code, run
-   **`/fde-live-translate-eval`** (bundled in `.claude/skills/`). It runs the
-   automated rubric + benchmark, performs a **live-website test on a real site you
-   don't control (default homedepot.com)**, and writes **`PRODUCT_EVAL.md`** at the
-   assignment root. Export a **PDF** if you prefer (`md-to-pdf` skill or `pandoc`).
-   - Under the hood it runs `python eval/eval.py --student "…" --video "…"` and
-     `python benchmark/bench.py` — you can run those directly too. See [`eval/`](eval/).
-2. **Submit `PRODUCT_EVAL.md` (or the PDF)** and a **60–90s screen recording**:
-   the widget translating a real page into Mexican Spanish, then a cache hit shown in the badges.
-3. Push your repo with both `backend/` services implemented. Do **not** commit
-   `.env`, `node_modules/`, `.venv/`, or `*.db`. Add a short **"How I ran it"**
-   section to your README noting which LLM provider you used.
-
----
 
 ## Troubleshooting
 
